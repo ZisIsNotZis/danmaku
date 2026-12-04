@@ -4,9 +4,7 @@
 
 <h1 align="center">danmaku</h1>
 
-<p align="center"><sub>A tiny PyQt5 danmaku engine for X11</sub></p>
-
-<p align="center"><b>Bilibili-style comments fly across your desktop — transparent, always on top, and click-through.</b></p>
+<p align="center"><b>Completed:</b> a small PyQt5 danmaku engine for X11, with a verified single-comment quick start. <a href="COMPLETION.md">Scope and results</a></p>
 
 ![Storm demo over a real X11 desktop](storm_t16.png)
 
@@ -15,26 +13,45 @@ terminals underneath keep working.</i></p>
 
 ## Quick start
 
-You need Python 3, PyQt5, an X11 session, and a CJK font. The demos default to
-`Noto Sans CJK SC` (`fonts-noto-cjk` on Debian/Ubuntu); `danmaku.py` also takes
-`--font FAMILY`.
+Use a Linux **X11** session with a window manager. The verified combination
+was Xvfb, Openbox and `xcompmgr -n`. For Debian/Ubuntu, install the following
+packages if missing (this changes system packages):
+
+```bash
+sudo apt install git python3-pyqt5 fonts-noto-cjk xcompmgr libx11-6 libxext6
+```
+
+Run the next steps in that X11 session with its `DISPLAY` already set. If
+`xcompmgr -n` is already running there, skip starting it again. Otherwise, in a
+session **without another compositor**, start it in a separate terminal and
+leave it running:
+
+```bash
+xcompmgr -n
+```
+
+This enables compositing for the whole X11 display; don't replace a running
+compositor just to try the demo. Stop the instance you started with Ctrl+C
+when done. If you use Xvfb, view or capture that virtual display separately;
+the overlay will not appear on your host desktop.
 
 ```bash
 git clone https://github.com/ZisIsNotZis/danmaku.git
 cd danmaku
-python3 -m pip install -r requirements.txt
-python3 danmaku.py
+QT_QPA_PLATFORM=xcb python3 danmaku.py "前方高能！" --duration 6 --font-size 48 --vertical 0.5
 ```
 
-One comment crosses the screen in 10 seconds, then the overlay removes itself.
-Your own text and timing:
+One white, black-outlined Chinese comment crosses the primary screen from
+right to left, around mid-height. The demo prints an X11 window ID, then closes
+its overlay and exits after about six seconds; it does not save comments or
+captures. The default font is `Noto Sans CJK SC`; use `--font FAMILY` to choose
+another installed font with the needed glyphs.
 
-```bash
-python3 danmaku.py "前方高能！" --duration 6 --font-size 48 --vertical 0.5
-```
-
-No window frame, no background, no taskbar entry: only outlined text, moving
-right to left, while clicks reach whatever is underneath.
+In the isolated configuration, the one-comment demo was observed to render
+and exit. A separate engine check covered transparency, stacking above a
+normal window and one left click through the text. `xcompmgr -a` did not pass
+that transparency check. Wayland (including Xwayland) and other window manager
+or compositor combinations are not covered by this acceptance.
 
 ## What it can do now
 

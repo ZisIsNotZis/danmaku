@@ -4,9 +4,7 @@
 
 <h1 align="center">danmaku</h1>
 
-<p align="center"><sub>一个跑在 X11 桌面上的小型 PyQt5 弹幕引擎</sub></p>
-
-<p align="center"><b>B 站式弹幕从桌面划过——背景透明、始终置顶、鼠标可穿透。</b></p>
+<p align="center"><b>Completed:</b> 小型 X11 PyQt5 弹幕引擎，已验证单条弹幕的快速开始。<a href="COMPLETION.md">验收范围与结果</a></p>
 
 ![真实 X11 桌面上的弹幕风暴](storm_t16.png)
 
@@ -15,25 +13,37 @@
 
 ## 快速开始
 
-需要 Python 3、PyQt5、X11 会话，以及一款中文字体。演示默认使用
-`Noto Sans CJK SC`（Debian/Ubuntu 上是 `fonts-noto-cjk` 包）；`danmaku.py` 也接受
-`--font FAMILY` 换成别的字体。
+使用带窗口管理器的 Linux **X11** 会话。已验证的组合是 Xvfb、Openbox 和
+`xcompmgr -n`。Debian/Ubuntu 上如缺依赖，可安装以下软件包（会改动系统软件包）：
+
+```bash
+sudo apt install git python3-pyqt5 fonts-noto-cjk xcompmgr libx11-6 libxext6
+```
+
+在已设好 `DISPLAY` 的该 X11 会话中执行以下步骤。如果该会话已经在运行
+`xcompmgr -n`，不用再启动。否则，仅在**没有其他合成器**的会话中另开终端运行：
+
+```bash
+xcompmgr -n
+```
+
+它会为整个 X11 显示启用合成；不要为了试用而替换正在运行的合成器。
+试完后可用 Ctrl+C 停止自己启动的实例。使用 Xvfb 时，需另行查看或抓取该虚拟显示；
+浮层不会出现在宿主桌面上。
 
 ```bash
 git clone https://github.com/ZisIsNotZis/danmaku.git
 cd danmaku
-python3 -m pip install -r requirements.txt
-python3 danmaku.py
+QT_QPA_PLATFORM=xcb python3 danmaku.py "前方高能！" --duration 6 --font-size 48 --vertical 0.5
 ```
 
-一条弹幕会在 10 秒内横穿屏幕，然后浮层自动退出。换成自己的文字和节奏：
+一条黑色描边的白字弹幕在主屏幕中部从右向左划过。程序会打印 X11 窗口 ID，
+约六秒后关闭浮层并退出，不保存评论或截图。默认字体为 `Noto Sans CJK SC`；
+可以用 `--font FAMILY` 选择已安装且包含所需字形的字体。
 
-```bash
-python3 danmaku.py "前方高能！" --duration 6 --font-size 48 --vertical 0.5
-```
-
-没有窗口边框，没有背景，也不占任务栏：屏幕上只有带描边的文字从右向左飞过，
-鼠标点击照常落到下层应用。
+隔离会话中已观察到单条弹幕正常显示和退出。另一次引擎检查验证了透明、覆盖在普通窗口
+上方，以及在文字处单点左键穿透。`xcompmgr -a` 未通过该透明度检查。
+验收不涵盖 Wayland（含 Xwayland）或其他窗口管理器、合成器组合。
 
 ## 现在能做什么
 

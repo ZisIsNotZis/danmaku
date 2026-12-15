@@ -4,7 +4,9 @@
 
 <h1 align="center">danmaku</h1>
 
-<p align="center"><b>Completed:</b> 小型 X11 PyQt5 弹幕引擎，已验证单条弹幕的快速开始。<a href="COMPLETION.md">验收范围与结果</a></p>
+在 Linux X11 桌面上播放点击穿透的浮动评论。支持单条文字、JSON 时间轴与 Python 嵌入。
+
+[![X11 checks](https://github.com/ZisIsNotZis/danmaku/actions/workflows/check.yml/badge.svg)](https://github.com/ZisIsNotZis/danmaku/actions/workflows/check.yml) · [v1.0.0](https://github.com/ZisIsNotZis/danmaku/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/ZisIsNotZis/danmaku/issues) · [Security](SECURITY.md)
 
 ![真实 X11 桌面上的弹幕风暴](storm_t16.png)
 
@@ -31,8 +33,10 @@ xcompmgr -n
 试完后可用 Ctrl+C 停止自己启动的实例。使用 Xvfb 时，需另行查看或抓取该虚拟显示；
 浮层不会出现在宿主桌面上。
 
+也可下载 [v1.0.0 源码包](https://github.com/ZisIsNotZis/danmaku/releases/download/v1.0.0/danmaku-1.0.0.tar.gz)，解压并进入目录，跳过下面的 git clone 和 cd。用浏览器打开解压目录中的 dashboard.html 可离线查看项目看板。
+
 ```bash
-git clone https://github.com/ZisIsNotZis/danmaku.git
+git clone --branch v1.0.0 --depth 1 https://github.com/ZisIsNotZis/danmaku.git
 cd danmaku
 QT_QPA_PLATFORM=xcb python3 danmaku.py "前方高能！" --duration 6 --font-size 48 --vertical 0.5
 ```
@@ -52,13 +56,13 @@ QT_QPA_PLATFORM=xcb python3 danmaku.py "前方高能！" --duration 6 --font-siz
   时间轴，条目可以是小字或大字，可以是白色或彩色。
 - **嵌入自己的程序。** `Engine.push(text, color, size)` 是对外接口；
   `danmaku_engine.py daemon` 让引擎常驻，供宿主代码调用。
-- **紧贴排布。** 弹幕进入最靠上、且不会追尾的那条轨道；前一条离场时，间距刚好收为零。
+- **紧贴排布。** 弹幕进入最靠上、且不会追尾的那条轨道。
 - **大字弹幕。** 大字占用两条轨道（没有空位时退回小字），不会压到下一行。
 - **点击穿透。** Qt 的 `WindowTransparentForInput` 加一层原生 X11
-  输入区域兜底；验证脚本会打印空的输入区域。
+  输入区域兜底。
 - **弹幕风暴。** `danmaku_storm.py` 在一块全屏窗口上以约每秒 15 条的速度铺满屏幕，
   这是引擎开发时用来对照的参考模型。
-- **可复现的截图。** 三个脚本负责启动演示、检查窗口并用 `ffmpeg` 抓帧，其中
+- **可复现的截图。** 三个脚本负责启动演示并用 `ffmpeg` 抓帧，其中
   `verify_engine.sh` 还会从 `/proc` 采样引擎的 CPU 时间。
 
 ## 架构
@@ -72,10 +76,9 @@ QT_QPA_PLATFORM=xcb python3 danmaku.py "前方高能！" --duration 6 --font-siz
 
 - 每条弹幕都用固定的存活时间 `T` 横穿全屏，所以宽度越长速度越快：
   `speed = (W + w) / T`。
-- 只有当
+- 轨道要求
   `delta >= T * max(w_new, w_last) / (W + max(w_new, w_last))`
-  成立时，轨道才接纳新弹幕。前一条离开的瞬间间距刚好归零，因此轨道既紧凑又不会
-  追尾；由传递性可知，只检查该轨道最近一条弹幕就够了。
+  成立，并再留 2 毫秒余量。宽度包含描边与留白。前条较宽时入场最紧，后条较宽时前条离场最紧。
 
 `danmaku.py` 与 `danmaku_storm.py` 使用同一套点击穿透机制：让 X11 输入区域为空，
 先通过 Qt 设置，再用 `XShapeCombineRectangles` 兜底。
@@ -92,7 +95,7 @@ QT_QPA_PLATFORM=xcb python3 danmaku.py "前方高能！" --duration 6 --font-siz
 
 ## 如何开发
 
-项目没有构建步骤、锁文件、CI 或测试套件。三个演示和三个验证脚本就是测试手段。
+安装 PyQt5 后，运行 `python3 -m unittest test_engine` 离线检查轨道分配、移动和离场。
 
 ```bash
 python3 danmaku.py                    # 单条弹幕浮层
@@ -109,9 +112,9 @@ python3 danmaku_storm.py              # 30 秒内约每秒 15 条
 ./verify_storm.sh     # -> storm_t6.png, storm_t16.png, storm_t26.png
 ```
 
-脚本需要 `ffmpeg`、`xwininfo` 和 `xdpyinfo`；如果装了 `xdotool`，
-`verify_engine.sh` 也会用它检查窗口。会话不是 `:1` 时设置 `DISPLAY`；
-`python3` 不是装有 PyQt5 的解释器时设置 `PYTHON`。运行脚本会覆盖仓库里已提交的截图。
+脚本需要 `ffmpeg`、`xwininfo` 和 `xdpyinfo`。请设置 `DISPLAY`，按需设置 `PYTHON`。
+脚本会截取整个桌面，请使用隔离会话。每次运行会打印独立临时目录，内含截图和日志。
+截图时间为近似值。请目视检查内容，另行点击底层窗口验证穿透。
 
 点击穿透依赖 X11 输入区域，因此这个浮层只支持 X11，不能在 Wayland 或其他显示
 服务器上运行。

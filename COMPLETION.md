@@ -16,4 +16,4 @@ In an isolated Xvfb/Openbox session with `xcompmgr -n`, the one-shot demo showed
 
 - [Source of the one-shot demo](danmaku.py) and [engine timeline sample](timeline_test.json).
 - [Project status and verification scripts](docs/project-status.md), and an [earlier storm capture](storm_t16.png). The storm capture illustrates a different demo, not this single-comment check.
-- `xcompmgr -a` did not pass the transparency check. The results do not cover Wayland, Xwayland, other compositor or window-manager combinations, or every input case. This milestone has no packaged release or CI, and no new features are planned.
+- `xcompmgr -a` did not pass the transparency check. The results do not cover Wayland, Xwayland, other compositor or window-manager combinations, or every input case. For the subsequent source release and CI checks see the [changelog](CHANGELOG.md).

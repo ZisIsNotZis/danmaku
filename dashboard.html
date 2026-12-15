@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>danmaku · X11 弹幕实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1150px;padding:0 5% 4rem;color:#172c32;background:#f7f7f1;font:16px/1.8 system-ui,sans-serif}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid #bbc7c3}header b{font:700 20px monospace}a{color:#006859;text-underline-offset:4px}
+section{padding:36px 0;border-bottom:1px solid #bbc7c3}h1,h2,h3,p{margin:0 0 14px}h1{font-size:clamp(32px,4vw,54px);line-height:1.25;letter-spacing:-.04em}h2{font-size:26px}small,label,figcaption,footer{color:#446163;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+.tag{font:700 13px monospace;color:#007462;letter-spacing:.08em;margin-bottom:16px}
+figure{margin:0;min-width:0}img{width:100%;display:block;border-radius:10px}figcaption{margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;background:#11383b;color:#ecfaf3;padding:22px 4%;border-radius:12px}
+strong{display:block;color:#acf6c7;font:600 32px monospace}article{padding:22px;background:#e4eee8;border-radius:10px}input{width:100%;accent-color:#007462}output{font-weight:bold;font-size:22px}svg{width:100%;display:block}
+code{overflow-wrap:anywhere;font-size:14px}footer{padding-top:24px}li{margin-bottom:10px}ul{padding-left:1.2em}
+@media(max-width:750px){.grid{grid-template-columns:1fr;gap:16px}.stats{grid-template-columns:1fr 1fr}section{padding:24px 0}}
+</style>
+<header><b>◉ danmaku</b><nav><a href="README.zh-CN.md">安装与试用</a>　<a href="#model">轨道实验</a>　<a href="#review">复验记录</a></nav></header>
+<main>
+<section class="grid" style="border:0">
+<div><div class="tag">LINUX / X11　● 复验完成</div>
+<h1>弹幕划过，<br>桌面照常操作。</h1>
+<p>让定时评论浮在工作窗口之上，鼠标依然可以点到底下的应用。用 JSON 播放一段时间轴，或在 Python 程序里调用 <code>Engine.push()</code> 实时送入文字。</p>
+<a href="timeline_test.json">查看样例时间轴 ↗</a></div>
+<figure><a href="storm_t16.png"><img src="storm_t16.png" alt="桌面终端上方密集飘过彩色评论"></a><figcaption>历史风暴演示 · 第 16 秒。全屏重绘的对照版本。</figcaption></figure>
+</section>
+<div class="stats"><div><strong>18 / 18</strong>样例入场</div><div><strong>4</strong>大字双轨</div><div><strong>0</strong>跳过或降级</div><div><strong>9 s</strong>每条横穿时间</div></div>
+<section class="grid">
+<figure><a href="assets/review-engine.png"><img src="assets/review-engine.png" alt="灰色虚拟桌面上方分轨排列的大小弹幕"></a><figcaption>本轮引擎实拍 · 约第 6 秒。点击查看原图。</figcaption></figure>
+<div><div class="tag">01 / RENDERING</div><h2>每条文字只画一次</h2>
+<p>早期风暴演示每帧重绘整块桌面，在高分辨率下曾出现卡顿。现在每条文字连同描边先画成一张小图，放进独立透明窗口。定时器按已经过去的时间移动窗口。</p>
+<p>Qt 与 X11 都设置了鼠标穿透。合成器负责透明显示，输入区域决定谁收到点击，两项需要分开验证。</p></div>
+</section>
+<section class="grid" id="model">
+<div><div class="tag">02 / LANE MODEL</div><h2>下一条何时能进场？</h2>
+<p>越宽的文字要在同样的 9 秒内走得越远，速度也越快。两条弹幕间距随时间线性变化，只需检查共同在屏期间的两个端点。</p>
+<p>前条更宽，后条入场时最紧。后条更宽，前条离场时最紧。引擎从上向下寻找可用轨道，大字找不到相邻两轨时改试小字，仍放不下就跳过。</p>
+<small>设较宽窗口为 m 像素，屏宽 1280 像素。最短间隔为 9000 × m ÷ (1280 + m) + 2 毫秒，实际入场还要等下一次投递。</small></div>
+<article>
+<label for="lead">前条窗口宽度　<span id="a">240</span> px</label><input id="lead" type="range" min="40" max="800" step="10" value="240">
+<label for="follow">后条窗口宽度　<span id="b">480</span> px</label><input id="follow" type="range" min="40" max="800" step="10" value="480">
+<svg viewBox="0 0 400 76" role="img" aria-label="两条窗口的相对宽度示意">
+<text x="0" y="24">前条</text><text x="0" y="61">后条</text>
+<rect id="bar1" x="48" y="7" height="22" rx="4" fill="#007462" width="102"/>
+<rect id="bar2" x="48" y="44" height="22" rx="4" fill="#e6a239" width="204"/></svg>
+<div class="row"><output id="delay" aria-live="polite"></output><span id="limit"></span></div>
+<small>拖动滑块查看理论间隔，按整数毫秒向上取整。</small>
+</article></section>
+<section id="review"><div class="tag">03 / EVIDENCE　2026-12-15</div>
+<h2>复验记录与边界</h2>
+<div class="grid" style="align-items:start"><div>
+<h3>这次修正了什么</h3>
+<ul><li>旧判定少算了小字 8 像素、大字 10 像素。两种后条都曾提前通过。改用完整窗口宽度后，安全下限前 1 毫秒的反例均被拦截。<a href="test_engine.py">回归测试</a></li>
+<li>三个脚本各自保存日志与截图，只清理自己启动的演示。缺少 DISPLAY、启动失败、截图失败均返回非零状态。</li>
+<li>单条、时间轴、风暴依次运行约 85 秒，共检查 7 张截图。时间轴两段采样分别占单核 5.0%（10 秒）和 3.8%（5 秒）。单次观测无法证明性能提升。</li></ul></div>
+<div><h3>哪些结论可以沿用</h3>
+<p>本轮使用 1280 × 720 的 Xvfb 和 xcompmgr -n，无窗口管理器。文字实心处一次模拟左键点击到达底层窗口。历史 <a href="COMPLETION.md">Openbox 验收</a>另有置顶与透明度记录，xcompmgr -a 未通过。</p>
+<p>其他合成器、输入方式和 Wayland 未验。若更换桌面，优先复核透明度和点击穿透。若要比较性能，需固定输入密度、分辨率和字体后测量帧间隔。</p>
+<b>已收尾 · 无运行中实验，无待协助事项。</b></div></div></section>
+</main>
+<footer>静态快照 · 随仓库离线使用<a href="docs/project-status.md">设计决策与证据</a><a href="danmaku_engine.py">引擎源码</a></footer>
+<script>
+const el=id=>document.getElementById(id);
+function update(){
+ const x=+el('lead').value,y=+el('follow').value,m=Math.max(x,y);
+ el('a').textContent=x; el('b').textContent=y;
+ el('bar1').setAttribute('width',x*.425); el('bar2').setAttribute('width',y*.425);
+ el('delay').textContent='至少 '+Math.ceil(9000*m/(1280+m)+2)+' ms';
+ el('limit').textContent=x===y?'间距恒定':x>y?'入场时最紧':'前条离场时最紧';
+}
+document.addEventListener('input',update);update();
+</script>
+</html>

@@ -1,42 +1,31 @@
 #!/bin/bash
-# Engine v2 timeline test: input-shape check, captures and CPU measurement.
-# Env: DISPLAY (default :1), PYTHON (default python3).
-. "$(dirname "${BASH_SOURCE[0]}")/verify_common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/verify_common.sh" || exit 1
+launch danmaku_engine.py script timeline_test.json --duration 30
 
-pkill -f "danmaku_engine[.]py" 2>/dev/null
-sleep 0.3
-"$PYTHON" danmaku_engine.py script timeline_test.json --duration 30 > /tmp/eng.log 2>&1 &
-EPID=$!
-trap 'kill "$EPID" 2>/dev/null || true' EXIT
-sleep 2
+sample_cpu() {
+    "$PYTHON" - "$pid" "$1" <<'PY'
+import os
+import sys
+import time
 
-if command -v xdotool >/dev/null 2>&1; then
-    W1=$(xdotool search --class danmaku 2>/dev/null | head -1)
-    echo "--- one comment window (id=$W1) input shape ---"
-    [ -n "$W1" ] && xwininfo -id "$W1" -shape 2>&1 | tail -5
-else
-    echo "--- xdotool not installed: skipping the window input-shape check ---"
-fi
+def ticks():
+    with open(f"/proc/{sys.argv[1]}/stat") as f:
+        fields = f.read().rsplit(")", 1)[1].split()
+    return int(fields[11]) + int(fields[12])
 
+start = time.monotonic()
+before = ticks()
+time.sleep(float(sys.argv[2]))
+seconds = (ticks() - before) / os.sysconf("SC_CLK_TCK")
+elapsed = time.monotonic() - start
+print(f"CPU over {elapsed:.1f}s: {100 * seconds / elapsed:.1f}% of one core")
+PY
+}
+
+sleep 6
+capture eng_t6
+sample_cpu 10
 sleep 4
-echo "--- capture t=6s ---"
-ffmpeg -loglevel error -f x11grab -video_size "$SCREEN_SIZE" -i "$DISPLAY" \
-    -frames:v 1 -vf scale=1280:-2 eng_t6.png -y
-
-U1=$(awk '{print $14+$15}' /proc/$EPID/stat 2>/dev/null)
-sleep 10
-U2=$(awk '{print $14+$15}' /proc/$EPID/stat 2>/dev/null)
-echo "--- capture t=20s ---"
-ffmpeg -loglevel error -f x11grab -video_size "$SCREEN_SIZE" -i "$DISPLAY" \
-    -frames:v 1 -vf scale=1280:-2 eng_t20.png -y
-U3=$(awk '{print $14+$15}' /proc/$EPID/stat 2>/dev/null)
-sleep 5
-U4=$(awk '{print $14+$15}' /proc/$EPID/stat 2>/dev/null)
-
-echo "cpu% during 8-18s: $("$PYTHON" -c "print(f'{($U2-$U1)/10:.1f}')")"
-echo "cpu% during 25-30s: $("$PYTHON" -c "print(f'{($U4-$U3)/5:.1f}')")"
-
-wait "$EPID"
-trap - EXIT
-echo "--- engine log ---"
-cat /tmp/eng.log
+capture eng_t20
+sample_cpu 5
+finish

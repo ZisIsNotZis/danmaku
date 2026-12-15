@@ -14,7 +14,7 @@ Layout (top-first, exact tight packing):
   large size) whose most recent comment satisfies
       delta >= T * max(w_new, w_last) / (W + max(w_new, w_last))
   i.e. the gap shrinks to zero at exactly one end (right-edge entry, or
-  catch-up exactly at leader exit). No margin, no wasted slack.
+  leader exit) at the theoretical limit. Allow EPS_MS extra in practice.
 - feed/engine split: push() at real time; the engine never sees the future.
 
 CLI:
@@ -67,10 +67,11 @@ def force_empty_input_shape(xid):
     dpy = _get_dpy()
     if not dpy:
         return
-    _, xext = _xlibs()
+    x11, xext = _xlibs()
     xext.XShapeCombineRectangles(
         ctypes.c_void_p(dpy), ctypes.c_uint(xid), ctypes.c_int(2),  # ShapeInput
         0, 0, None, 0, ctypes.c_int(0), ctypes.c_int(0))            # ShapeSet
+    x11.XFlush(ctypes.c_void_p(dpy))
 
 
 # --- one tiny window per comment --------------------------------------------
@@ -153,30 +154,29 @@ class Engine(QObject):
         want_large = (size == "large")
         placed = False
         if want_large:
-            w = self.fm_l.horizontalAdvance(text)
+            w = self.fm_l.horizontalAdvance(text) + 2 * (OUTLINE_L + 2)
             for i in range(len(self.lanes) - 1):
                 if (self._can_enter(self.lanes[i], now, w)
                         and self._can_enter(self.lanes[i + 1], now, w)):
-                    placed = self._spawn(text, color, [i, i + 1], large=True)
+                    placed = self._spawn(text, color, [i, i + 1], w, large=True)
                     break
         if not placed:
             if want_large:
                 self.stats["fallback_small"] += 1   # no 2-lane band yet -> small
-            w = self.fm_s.horizontalAdvance(text)
+            w = self.fm_s.horizontalAdvance(text) + 2 * (OUTLINE + 2)
             for i in range(len(self.lanes)):        # topmost lane first
                 if self._can_enter(self.lanes[i], now, w):
-                    placed = self._spawn(text, color, [i], large=False)
+                    placed = self._spawn(text, color, [i], w, large=False)
                     break
         if placed:
             self.stats["placed"] += 1
         else:
             self.stats["skipped"] += 1
 
-    def _spawn(self, text, color, lane_ids, large):
+    def _spawn(self, text, color, lane_ids, w, large):
         font = self.font_l if large else self.font_s
         fm = self.fm_l if large else self.fm_s
         pad = (OUTLINE_L if large else OUTLINE) + 2
-        w = fm.horizontalAdvance(text) + 2 * pad
         h = fm.height() + 2 * pad
         pm = QPixmap(w, h)
         pm.fill(Qt.transparent)
@@ -191,6 +191,7 @@ class Engine(QObject):
         p.end()
 
         win = CommentWindow(pm)
+        win.move(self.W, self.lanes[lane_ids[0]]["y"])
         win.show()
         force_empty_input_shape(int(win.winId()))
         now = self.clock.elapsed()

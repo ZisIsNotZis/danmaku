@@ -8,8 +8,8 @@ that was deliberately closed.
 ## Ground rules
 
 - Keep the overlay X11-native. Wayland needs a different mechanism, not a shim.
-- Keep the runtime dependency list at PyQt5. No packaging, framework or CI
-  additions.
+- Keep the runtime dependency list at PyQt5. Keep the source archive
+  runnable without a build step. CI covers lanes and X11 startup.
 - Keep the code small. The engine is intentionally a handful of files.
 - Do not add AI, screen watching, or comment generation. That code lives in
   [Backseat](https://github.com/ZisIsNotZis/backseat).
@@ -24,8 +24,7 @@ python3 danmaku_engine.py script timeline_test.json
 python3 danmaku_storm.py
 ```
 
-Then run the matching verification script, which checks the X11 input shape and
-captures frames:
+Then run the matching verification script, which captures frames:
 
 ```bash
 ./verify_flight.sh
@@ -33,10 +32,8 @@ captures frames:
 ./verify_storm.sh
 ```
 
-They need `ffmpeg`, `xwininfo` and `xdpyinfo`; `xdotool` is optional. Set
-`DISPLAY` if your session is not `:1`, and `PYTHON` if `python3` is not the
-interpreter with PyQt5. The scripts overwrite the committed captures, so commit
-the new frames only if the change is meant to alter them.
+See [verification instructions](README.md#how-to-develop) for dependencies,
+output locations and the offscreen regression tests.
 
 If a change affects behavior, update the matching paragraph in the README and
 the evidence in [`docs/project-status.md`](docs/project-status.md).
@@ -45,11 +42,7 @@ the evidence in [`docs/project-status.md`](docs/project-status.md).
 
 Include your distribution, desktop environment or window manager, X server,
 screen size, Python and PyQt5 versions, the exact command, and what you saw. If
-click-through is involved, include the output of:
-
-```bash
-xwininfo -id <window-id> -shape
-```
+click-through is involved, describe where you clicked and what the underlying window received.
 
 ## License
 

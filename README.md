@@ -4,7 +4,9 @@
 
 <h1 align="center">danmaku</h1>
 
-<p align="center"><b>Completed:</b> a small PyQt5 danmaku engine for X11, with a verified single-comment quick start. <a href="COMPLETION.md">Scope and results</a></p>
+Scroll click-through comments over a Linux X11 desktop. Show one message, play a JSON timeline or embed the engine in Python.
+
+[![X11 checks](https://github.com/ZisIsNotZis/danmaku/actions/workflows/check.yml/badge.svg)](https://github.com/ZisIsNotZis/danmaku/actions/workflows/check.yml) · [v1.0.0](https://github.com/ZisIsNotZis/danmaku/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/ZisIsNotZis/danmaku/issues) · [Security](SECURITY.md)
 
 ![Storm demo over a real X11 desktop](storm_t16.png)
 
@@ -35,8 +37,10 @@ compositor just to try the demo. Stop the instance you started with Ctrl+C
 when done. If you use Xvfb, view or capture that virtual display separately;
 the overlay will not appear on your host desktop.
 
+Alternatively, extract the [v1.0.0 source bundle](https://github.com/ZisIsNotZis/danmaku/releases/download/v1.0.0/danmaku-1.0.0.tar.gz), enter its directory and skip the clone and cd lines. Open dashboard.html locally for the Chinese project dashboard.
+
 ```bash
-git clone https://github.com/ZisIsNotZis/danmaku.git
+git clone --branch v1.0.0 --depth 1 https://github.com/ZisIsNotZis/danmaku.git
 cd danmaku
 QT_QPA_PLATFORM=xcb python3 danmaku.py "前方高能！" --duration 6 --font-size 48 --vertical 0.5
 ```
@@ -62,14 +66,14 @@ or compositor combinations are not covered by this acceptance.
 - **An embeddable engine.** `Engine.push(text, color, size)` is the API, and
   `danmaku_engine.py daemon` keeps the engine alive for code that hosts it.
 - **Tight lanes.** Comments enter the topmost lane that can take them without
-  overlap, and the gap closes exactly when the leader leaves.
+  overlap in the motion model.
 - **Large comments.** A large comment occupies two lanes (falling back to small
   when no band is free), so it never collides with the line below.
 - **Click-through by design.** Qt's `WindowTransparentForInput` plus a raw
-  X11 input-shape fallback; the verification scripts print the empty shape.
+  X11 input-shape fallback.
 - **A storm demo.** `danmaku_storm.py` floods the screen at ~15 comments/s on
   one fullscreen window — the reference model the engine was compared against.
-- **Reproducible captures.** Three scripts launch a demo, inspect the window and
+- **Reproducible captures.** Three scripts launch a demo and
   grab frames with `ffmpeg`; `verify_engine.sh` also samples engine CPU time from
   `/proc`.
 
@@ -86,9 +90,9 @@ Two rules keep the lanes clean:
 - Every comment crosses the screen in the same fixed lifetime `T`, so speed
   grows with width: `speed = (W + w) / T`.
 - A lane admits a new comment only when
-  `delta >= T * max(w_new, w_last) / (W + max(w_new, w_last))`. The gap reaches
-  zero exactly as the leader exits, so lanes stay tight without catch-up
-  collisions. Checking the lane's most recent comment is enough by transitivity.
+  `delta >= T * max(w_new, w_last) / (W + max(w_new, w_last))`. Width includes
+  outline and padding. Add 2 ms of slack. The minimum gap occurs at entry
+  for a wider leader and at leader exit for a wider follower.
 
 `danmaku.py` and `danmaku_storm.py` use the same click-through mechanism: an
 empty X11 input shape, set through Qt and re-applied with
@@ -106,8 +110,7 @@ empty X11 input shape, set through Qt and re-applied with
 
 ## How to develop
 
-There is no build step, lockfile, CI or test suite. The demos and the three
-verification scripts are the test harness.
+With PyQt5 installed, run `python3 -m unittest test_engine` to check lanes, movement and expiry offscreen.
 
 ```bash
 python3 danmaku.py                    # one-shot overlay
@@ -124,10 +127,10 @@ To inspect and capture:
 ./verify_storm.sh     # -> storm_t6.png, storm_t16.png, storm_t26.png
 ```
 
-The scripts need `ffmpeg`, `xwininfo` and `xdpyinfo`; `verify_engine.sh` also
-uses `xdotool` when it is installed. Set `DISPLAY` if your session is not `:1`,
-and `PYTHON` if `python3` is not the interpreter with PyQt5. Running them
-rewrites the committed capture files.
+Install `ffmpeg`, `xwininfo` and `xdpyinfo`. Set `DISPLAY` and optionally `PYTHON`.
+Use an isolated session because captures include the entire desktop. Each run
+prints a fresh temporary directory for images and logs. Times are approximate.
+Inspect the frames visually and separately test clicks on an underlying window.
 
 The X11 input-shape calls mean the overlay is X11-only; it does not run on
 Wayland or other display servers.

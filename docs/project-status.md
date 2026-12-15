@@ -26,12 +26,12 @@ development is planned. AI/roast overlay functionality was moved to
 
 - Verification scripts: `verify_flight.sh`, `verify_engine.sh`,
   `verify_storm.sh`, with captured frames (`eng_*.png`, `storm_*.png`). They
-  check the empty X11 input shape (click-through) and capture frames with
+  save full desktop frames in a new temporary directory using
   `ffmpeg`; `verify_engine.sh` also samples engine CPU time from
   `/proc/<pid>/stat`.
-- The captures were taken on a 2560×1440 X11 session and scaled to 1280 px wide
+- The original root-level captures were taken on a 2560×1440 X11 session and scaled to 1280 px wide
   by the scripts.
-- Runtime dependencies are only Python 3, PyQt5, and an X11 session.
+- See the README for X11, font, compositor and PyQt5 requirements.
 
 ## Decisions and rejected branches
 
@@ -45,17 +45,31 @@ development is planned. AI/roast overlay functionality was moved to
 - **Accepted: fixed lifetime, catch-up-aware lane rule.** Every comment crosses
   in the same time, so speed scales with width. A lane admits a new comment
   only when
-  `delta >= T * max(w_new, w_last) / (W + max(w_new, w_last))`; the gap hits
-  zero exactly at the leader's exit, so lanes stay tight without collisions.
+  `delta >= T * max(w_new, w_last) / (W + max(w_new, w_last))`. Width includes padding. The tightest
+  point is entry for a wider leader and leader exit for a wider follower.
+  The implementation adds 2 ms of slack.
 - **Accepted: two independent click-through mechanisms.** Qt's
   `WindowTransparentForInput` plus a raw `XShapeCombineRectangles` fallback.
   The fallback is cheap and covers Qt/the window manager not honoring the flag.
-- **Rejected: packaging, CI and a network daemon protocol.** They would add
+- **Rejected: binary packaging and a network daemon protocol.** They would add
   maintenance to a closed for-fun project; `push()` is in-process.
 
 ## Boundaries
 
 The click-through window behavior is X11-specific and is not portable to
-Wayland or other display servers. There is no packaged release and no CI. The
+Wayland or other display servers. The [source release](../CHANGELOG.md) includes a CI smoke test. The
 engine has no persistent feed source; the daemon is an embedding API, not a
 socket server.
+
+## Maintenance review · 2026-12-15
+
+See the [dashboard](../dashboard.html) and [engine capture](../assets/review-engine.png).
+On Xvfb at 1280×720 with xcompmgr -n and no window manager, all three
+scripts exited successfully. The sample placed 18 comments, including
+four large ones. A separate XTest left click at an opaque glyph pixel
+reached the underlying Qt widget at (502, 215). This checks one point.
+
+Run `python3 -m unittest test_engine` with PyQt5 for the offscreen lane
+regression. Before the fix, both sizes could enter before the geometric
+limit because the candidate width excluded the outline and padding.
+Offscreen tests cannot verify X11 input routing.

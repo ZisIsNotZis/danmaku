@@ -1,0 +1,20 @@
+name: X11 checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pyqt5 fonts-noto-cjk xvfb xauth
+      - name: Check lane geometry and expiry
+        run: /usr/bin/python3 -m unittest test_engine
+      - name: Run one comment on a virtual X11 display
+        shell: bash
+        run: |
+          timeout 20s xvfb-run -a env QT_QPA_PLATFORM=xcb /usr/bin/python3 danmaku.py "前方高能！" --duration 2 | grep -Ex '[0-9]+'
